@@ -21,6 +21,18 @@ export default async function SuperAdminPage() {
   if (!user) redirect('/login')
   if (!usuarioEhSuperAdmin(user)) redirect('/admin')
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return (
+      <main className="mx-auto max-w-lg bg-stone-950 px-5 py-24 text-center text-stone-100">
+        <h1 className="font-serif text-2xl font-bold text-stone-50">Falta uma configuração</h1>
+        <p className="mt-3 leading-relaxed text-stone-400">
+          Para listar as lojas, cadastre a variável <code className="text-amber-400">SUPABASE_SERVICE_ROLE_KEY</code>{' '}
+          na Vercel (Settings, Environment Variables) e faça um novo deploy.
+        </p>
+      </main>
+    )
+  }
+
   const admin = createAdminClient()
 
   const { data: lojas, error } = await admin

@@ -39,8 +39,8 @@ Abra http://localhost:3000
 
 | Variável | Valor |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase > Project Settings > API > Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Mesma tela, chave `anon` / publishable |
+| `NEXT_PUBLIC_SUPABASE_URL` | (opcional) Já tem padrão em `src/lib/supabase/config.ts`; defina só para usar outro projeto |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | (opcional) Idem: chave publicável, já com padrão em `config.ts` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Mesma tela, chave `service_role` (secreta, nunca com `NEXT_PUBLIC_`) |
 | `NEXT_PUBLIC_SUPER_ADMIN_EMAIL` | O e-mail da SUA conta de dono do SaaS |
 | `NEXT_PUBLIC_SUPORTE_WHATSAPP` | Seu WhatsApp com 55 + DDD, só dígitos (botão "Renovar assinatura") |

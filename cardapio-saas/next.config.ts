@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: true },
   eslint: { ignoreDuringBuilds: true },
 
+  // O super-admin envia fotos (já reduzidas, até 2 MB) por Server Action; o padrão do Next.js é 1 MB.
+  experimental: {
+    serverActions: { bodySizeLimit: '3mb' },
+  },
+
   async headers() {
     return [
       {

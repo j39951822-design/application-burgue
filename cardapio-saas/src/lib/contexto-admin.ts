@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
-import type { LojaAdmin } from '@/types'
+import type { Cobranca, LojaAdmin } from '@/types'
 
 /**
  * Busca o usuário logado e a loja dele. O React.cache evita repetir a consulta
@@ -25,4 +25,27 @@ export const getContextoAdmin = cache(async () => {
     : null
 
   return { user, loja }
+})
+
+/**
+ * Vencimento e link de pagamento do dono logado. Essas colunas não são legíveis diretamente pelo
+ * papel authenticated (para um lojista nunca ver a cobrança de outro): vêm da função minha_cobranca().
+ * Se falhar, devolve null e o painel simplesmente não mostra a faixa.
+ */
+export const getCobrancaDoDono = cache(async (): Promise<Cobranca | null> => {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('minha_cobranca')
+
+  if (error) {
+    console.error('minha_cobranca', error)
+    return null
+  }
+
+  const linha = (data as { proximo_vencimento: string | null; link_pagamento: string | null }[] | null)?.[0]
+  if (!linha) return null
+
+  return {
+    proximo_vencimento: linha.proximo_vencimento ?? null,
+    link_pagamento: linha.link_pagamento ?? null,
+  }
 })

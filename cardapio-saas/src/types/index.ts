@@ -46,6 +46,7 @@ export interface LojaResumo {
   whatsapp: string
   created_at: string
   assinatura_ativa: boolean
+  proximo_vencimento: string | null
   email: string
 }
 
@@ -59,4 +60,60 @@ export interface ProdutoInput {
   preco: number
   imagem_url: string
   disponivel: boolean
+}
+
+/** Campos que podem ser editados em uma loja (o dono só usa aberta, taxa_entrega e whatsapp). */
+export interface DadosLojaEditaveis {
+  aberta?: boolean
+  taxa_entrega?: number
+  whatsapp?: string
+  nome?: string
+  slug?: string
+}
+
+export type ResultadoFoto =
+  | { ok: true; url: string; caminho: string }
+  | { ok: false; erro: string }
+
+/**
+ * Conjunto de ações que os componentes de cardápio (config, categorias, produtos) executam.
+ * O painel do dono injeta as ações do dono; o super-admin injeta as ações administrativas
+ * já "amarradas" ao id da loja escolhida. Assim o mesmo visual serve para os dois painéis.
+ */
+export interface AcoesLoja {
+  atualizarLoja: (entrada: DadosLojaEditaveis) => Promise<ResultadoAcao>
+  criarCategoria: (nome: string) => Promise<ResultadoAcao>
+  renomearCategoria: (id: string, nome: string) => Promise<ResultadoAcao>
+  excluirCategoria: (id: string) => Promise<ResultadoAcao>
+  salvarProduto: (entrada: ProdutoInput) => Promise<ResultadoAcao>
+  alternarDisponibilidade: (id: string, disponivel: boolean) => Promise<ResultadoAcao>
+  excluirProduto: (id: string) => Promise<ResultadoAcao>
+  /** Só no super-admin: envia a foto pelo servidor (o super-admin não é o dono da pasta no Storage). */
+  enviarFoto?: (formData: FormData) => Promise<ResultadoFoto>
+  descartarFoto?: (caminho: string) => Promise<ResultadoAcao>
+}
+
+export interface NovaLojaInput {
+  nome: string
+  slug: string
+  whatsapp: string
+  taxa_entrega: number
+  email: string
+  senha: string
+}
+
+export type ResultadoCriarLoja = { ok: true; lojaId: string } | { ok: false; erro: string }
+
+/** O que o dono da loja pode ver da própria cobrança (vem da função minha_cobranca()). */
+export interface Cobranca {
+  proximo_vencimento: string | null
+  link_pagamento: string | null
+}
+
+/** Campos de cobrança como o super-admin edita (texto vazio = limpar o campo). */
+export interface DadosCobranca {
+  proximo_vencimento: string
+  link_pagamento: string
+  cliente_cobranca_id: string
+  assinatura_externa_id: string
 }

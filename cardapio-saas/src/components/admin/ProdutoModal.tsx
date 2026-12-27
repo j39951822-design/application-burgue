@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ImageOff, ImagePlus, Loader2, Trash2, X } from 'lucide-react'
-import type { Categoria, Produto } from '@/types'
-import { salvarProduto } from '@/app/admin/actions'
+import type { AcoesLoja, Categoria, Produto } from '@/types'
 import { createClient } from '@/lib/supabase/client'
 import { textoParaNumero } from '@/lib/format'
 import { prepararImagem, TIPOS_IMAGEM_ACEITOS } from '@/lib/imagem'
@@ -15,12 +14,13 @@ interface Props {
   categorias: Categoria[]
   /** undefined = criando um produto novo */
   produto?: Produto
+  acoes: AcoesLoja
   onFechar: () => void
 }
 
 const ehUrlHttp = (valor: string) => /^https?:\/\//i.test(valor.trim())
 
-export default function ProdutoModal({ lojaId, categorias, produto, onFechar }: Props) {
+export default function ProdutoModal({ lojaId, categorias, produto, acoes, onFechar }: Props) {
   const supabase = useMemo(() => createClient(), [])
 
   const [nome, setNome] = useState(produto?.nome ?? '')
@@ -92,6 +92,16 @@ export default function ProdutoModal({ lojaId, categorias, produto, onFechar }: 
     setErroFoto(null)
   }
 
+  /** Super-admin: o servidor grava a foto (a pasta pertence ao dono da loja, não a quem está logado). */
+  async function enviarPeloServidor(blob: Blob): Promise<{ url: string; caminho: string } | null> {
+    if (!acoes.enviarFoto) return null
+    const formData = new FormData()
+    formData.append('foto', blob, 'foto.jpg')
+    const r = await acoes.enviarFoto(formData)
+    return r.ok ? { url: r.url, caminho: r.caminho } : null
+  }
+
+  /** Dono: grava direto do navegador na própria pasta (o RLS do Storage garante o isolamento). */
   async function enviarParaStorage(blob: Blob): Promise<{ url: string; caminho: string } | null> {
     const caminho = `${lojaId}/${crypto.randomUUID()}.jpg`
     const { error } = await supabase.storage.from('produtos').upload(caminho, blob, {
@@ -124,7 +134,7 @@ export default function ProdutoModal({ lojaId, categorias, produto, onFechar }: 
 
     if (arquivo) {
       setEtapa('enviando')
-      const enviada = await enviarParaStorage(arquivo)
+      const enviada = acoes.enviarFoto ? await enviarPeloServidor(arquivo) : await enviarParaStorage(arquivo)
       if (!enviada) {
         setEtapa('parado')
         return setErro('Não foi possível enviar a foto agora. Tente novamente.')
@@ -134,7 +144,7 @@ export default function ProdutoModal({ lojaId, categorias, produto, onFechar }: 
     }
 
     setEtapa('salvando')
-    const r = await salvarProduto({
+    const r = await acoes.salvarProduto({
       id: produto?.id,
       categoria_id: categoriaId,
       nome,
@@ -150,7 +160,10 @@ export default function ProdutoModal({ lojaId, categorias, produto, onFechar }: 
     }
 
     // Não salvou o produto: não deixa a foto órfã no Storage
-    if (caminhoEnviado) await supabase.storage.from('produtos').remove([caminhoEnviado])
+    if (caminhoEnviado) {
+      if (acoes.descartarFoto) await acoes.descartarFoto(caminhoEnviado)
+      else await supabase.storage.from('produtos').remove([caminhoEnviado])
+    }
     setEtapa('parado')
     setErro(r.erro)
   }

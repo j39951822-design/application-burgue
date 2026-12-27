@@ -1,22 +1,42 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ExternalLink, Loader2, MessageCircle, Search } from 'lucide-react'
+import Link from 'next/link'
+import { ExternalLink, Loader2, MessageCircle, Plus, Search, UtensilsCrossed } from 'lucide-react'
 import type { LojaResumo } from '@/types'
 import { alternarAssinatura } from '@/app/super-admin/actions'
 import { whatsappParaExibicao } from '@/lib/mascaras'
-import { campo } from '@/components/ui/estilos'
+import { formatarDataBR, situacaoVencimento } from '@/lib/cobranca'
+import { botaoPrimario, campo } from '@/components/ui/estilos'
+import CriarLojaModal from './CriarLojaModal'
 
 type Filtro = 'todas' | 'ativas' | 'bloqueadas'
 
 const dataBR = (iso: string) =>
   new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
 
-export default function LojasTabela({ lojas }: { lojas: LojaResumo[] }) {
+function Vencimento({ valor, hoje }: { valor: string | null; hoje: string }) {
+  if (!valor) return <span className="text-stone-600">Sem data</span>
+
+  const { dias, estado } = situacaoVencimento(valor, hoje)
+  const cor = estado === 'vencida' ? 'text-red-400' : estado === 'atencao' ? 'text-amber-400' : 'text-stone-300'
+  const nota =
+    estado === 'vencida' ? `vencida há ${-dias} d` : estado === 'atencao' ? (dias === 0 ? 'vence hoje' : `em ${dias} d`) : ''
+
+  return (
+    <div>
+      <p className={cor}>{formatarDataBR(valor)}</p>
+      {nota && <p className={`text-xs ${cor}`}>{nota}</p>}
+    </div>
+  )
+}
+
+export default function LojasTabela({ lojas, hoje }: { lojas: LojaResumo[]; hoje: string }) {
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todas')
   const [idOcupado, setIdOcupado] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const [criando, setCriando] = useState(false)
 
   const ativas = lojas.filter((l) => l.assinatura_ativa).length
 
@@ -45,8 +65,8 @@ export default function LojasTabela({ lojas }: { lojas: LojaResumo[] }) {
   ]
 
   return (
-    <section className="mt-6" aria-label="Lista de hamburguerias">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="mt-8" aria-label="Lista de lojas">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">
           {abas.map((aba) => (
             <button
@@ -65,16 +85,23 @@ export default function LojasTabela({ lojas }: { lojas: LojaResumo[] }) {
           ))}
         </div>
 
-        <div className="relative sm:w-72">
-          <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-500" aria-hidden="true" />
-          <label htmlFor="busca-lojas" className="sr-only">Buscar hamburguerias</label>
-          <input
-            id="busca-lojas"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por nome, e-mail ou slug"
-            className={`${campo} py-2.5 pl-10`}
-          />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative sm:w-72">
+            <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-500" aria-hidden="true" />
+            <label htmlFor="busca-lojas" className="sr-only">Buscar lojas</label>
+            <input
+              id="busca-lojas"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por nome, e-mail ou slug"
+              className={`${campo} py-2.5 pl-10`}
+            />
+          </div>
+
+          <button type="button" onClick={() => setCriando(true)} className={botaoPrimario}>
+            <Plus size={16} aria-hidden="true" />
+            Criar nova loja
+          </button>
         </div>
       </div>
 
@@ -85,22 +112,25 @@ export default function LojasTabela({ lojas }: { lojas: LojaResumo[] }) {
       )}
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-stone-800">
-        <table className="w-full min-w-[56rem] text-left text-sm">
+        <table className="w-full min-w-[72rem] text-left text-sm">
           <thead className="bg-stone-900/80 text-stone-400">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">Hamburgueria</th>
+              <th scope="col" className="px-4 py-3 font-medium">Loja</th>
               <th scope="col" className="px-4 py-3 font-medium">Slug</th>
               <th scope="col" className="px-4 py-3 font-medium">WhatsApp</th>
               <th scope="col" className="px-4 py-3 font-medium">Criada em</th>
+              <th scope="col" className="px-4 py-3 font-medium">Vencimento</th>
               <th scope="col" className="px-4 py-3 font-medium">Assinatura</th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">Ação</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">Ações</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-800">
             {visiveis.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-stone-500">
-                  Nenhuma hamburgueria encontrada.
+                <td colSpan={7} className="px-4 py-10 text-center text-stone-500">
+                  {lojas.length === 0
+                    ? 'Nenhuma loja ainda. Clique em "Criar nova loja" para começar.'
+                    : 'Nenhuma loja encontrada.'}
                 </td>
               </tr>
             )}
@@ -137,6 +167,9 @@ export default function LojasTabela({ lojas }: { lojas: LojaResumo[] }) {
                     </a>
                   </td>
                   <td className="px-4 py-3 tabular-nums text-stone-400">{dataBR(loja.created_at)}</td>
+                  <td className="px-4 py-3 tabular-nums">
+                    <Vencimento valor={loja.proximo_vencimento} hoje={hoje} />
+                  </td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
@@ -149,20 +182,29 @@ export default function LojasTabela({ lojas }: { lojas: LojaResumo[] }) {
                       {loja.assinatura_ativa ? 'Ativa' : 'Bloqueada'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => alternar(loja)}
-                      disabled={ocupado}
-                      className={`inline-flex h-9 min-w-28 items-center justify-center gap-2 rounded-full px-4 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50 ${
-                        loja.assinatura_ativa
-                          ? 'border border-red-500/50 text-red-400 hover:bg-red-500/10'
-                          : 'bg-green-600 text-white hover:bg-green-500'
-                      }`}
-                    >
-                      {ocupado && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-                      {loja.assinatura_ativa ? 'Bloquear' : 'Ativar'}
-                    </button>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-2">
+                      <Link
+                        href={`/super-admin/lojas/${loja.id}`}
+                        className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-amber-500/50 px-4 text-xs font-bold text-amber-400 transition hover:bg-amber-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+                      >
+                        <UtensilsCrossed size={14} aria-hidden="true" />
+                        Montar cardápio
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => alternar(loja)}
+                        disabled={ocupado}
+                        className={`inline-flex h-9 min-w-24 items-center justify-center gap-2 rounded-full px-4 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50 ${
+                          loja.assinatura_ativa
+                            ? 'border border-red-500/50 text-red-400 hover:bg-red-500/10'
+                            : 'bg-green-600 text-white hover:bg-green-500'
+                        }`}
+                      >
+                        {ocupado && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+                        {loja.assinatura_ativa ? 'Bloquear' : 'Ativar'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )
@@ -170,6 +212,8 @@ export default function LojasTabela({ lojas }: { lojas: LojaResumo[] }) {
           </tbody>
         </table>
       </div>
+
+      {criando && <CriarLojaModal onFechar={() => setCriando(false)} />}
     </section>
   )
 }

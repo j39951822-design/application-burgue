@@ -47,3 +47,5 @@ export function removerDDI(digitos: string): string {
 export function whatsappParaExibicao(armazenado: string): string {
   return formatarWhatsapp(removerDDI(soDigitos(armazenado)))
 }
+
+export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

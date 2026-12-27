@@ -10,16 +10,19 @@ Next.js 15 (App Router) + Tailwind CSS 3 + Lucide Icons + Supabase (Auth, Postgr
 | `/` | Landing page comercial |
 | `/cadastro` e `/login` | Cadastro self-service e login do dono da hamburgueria |
 | `/admin` | Painel do dono (loja, categorias, produtos, fotos) |
-| `/super-admin` | Seu painel: lista as lojas e ativa/bloqueia assinaturas |
+| `/super-admin` | Seu painel: números (total, ativas, bloqueadas), lista de lojas, criar nova loja com o dono e ativar/bloquear assinaturas |
+| `/super-admin/lojas/[id]` | Montar o cardápio de qualquer loja: configurações, categorias, produtos e fotos |
 | `/loja/[slug]` | Cardápio público (ou tela de "indisponível" se a assinatura estiver inativa) |
 
 ## Banco de dados (Supabase)
 
-Os três scripts estão em `supabase/` e devem rodar nesta ordem (se ainda não rodou):
+Os cinco scripts estão em `supabase/` e devem rodar nesta ordem (se ainda não rodou):
 
 1. `schema.sql` cria `lojas`, `categorias`, `produtos`, RLS e o trigger de cadastro
 2. `migration_002_assinatura.sql` adiciona `assinatura_ativa` e fecha brechas de segurança
 3. `migration_003_storage_e_suspensao.sql` cria o bucket público `produtos` e a função das lojas suspensas
+4. `migration_004_grants_tabelas.sql` libera SELECT/INSERT/UPDATE/DELETE para `anon`, `authenticated` e `service_role` (sem ela, tudo falha com "permission denied")
+5. `migration_005_cobranca.sql` adiciona as colunas de cobrança em `lojas` e a função `minha_cobranca()`
 
 ## Rodar localmente
 
@@ -45,6 +48,7 @@ Abra http://localhost:3000
 | `NEXT_PUBLIC_SUPER_ADMIN_EMAIL` | O e-mail da SUA conta de dono do SaaS |
 | `NEXT_PUBLIC_SUPORTE_WHATSAPP` | Seu WhatsApp com 55 + DDD, só dígitos (botão "Renovar assinatura") |
 | `NEXT_PUBLIC_NOME_PRODUTO` | (opcional) Nome comercial exibido na landing page |
+| `ASAAS_WEBHOOK_TOKEN` | Token secreto do webhook de pagamento (veja a seção Cobrança). Sem ele o webhook responde 401 |
 
 As variáveis `NEXT_PUBLIC_*` são embutidas no momento do build: se mudar alguma, faça um novo deploy.
 
@@ -70,6 +74,34 @@ explicando o problema, em vez de publicar o site sem CSS. As causas mais comuns 
 
 Se atualizar um repositório antigo, apague `package-lock.json`, `node_modules` e qualquer `app/` da raiz,
 rode `npm install` e, na Vercel, faça o redeploy **sem o cache de build**.
+
+## Super-admin: criar lojas e montar cardápios
+
+- **Criar nova loja:** informa nome, endereço (slug), WhatsApp, taxa, e-mail e senha inicial do dono. O sistema cria o
+  usuário já com e-mail confirmado e a loja dele (sem duplicar com o trigger de cadastro). Se algo falhar, nada fica pela metade.
+- **Montar cardápio:** o botão em cada linha abre `/super-admin/lojas/[id]`, com o mesmo visual do painel do dono, mais a
+  edição do nome e do endereço da loja. As fotos são enviadas pelo servidor (a pasta do Storage pertence ao dono da loja).
+- Todas as ações refazem a checagem de super-admin no servidor e usam a chave `service_role` (`SUPABASE_SERVICE_ROLE_KEY`).
+- A lógica de cardápio (validações, fotos) fica em `src/lib/loja-servico.ts`, compartilhada com o painel do dono.
+
+## Cobrança da mensalidade (Asaas)
+
+- **Faixa no `/admin`:** mostra o próximo vencimento. Com 5 dias ou menos para vencer fica âmbar, depois de vencida
+  fica vermelha, com o botão "Pagar mensalidade" (abre o `link_pagamento`; se estiver vazio, o WhatsApp do suporte).
+- **No super-admin:** a lista mostra o vencimento de cada loja, e a tela da loja edita vencimento, link de pagamento e
+  os IDs do Asaas (`cliente_cobranca_id` e `assinatura_externa_id`). O botão "Copiar cobrança para WhatsApp" gera a
+  mensagem pronta; o envio é manual. O sistema **não dispara nada pago por WhatsApp**.
+- **Webhook:** `POST /api/webhooks/pagamento`. No Asaas, cadastre essa URL com o token igual ao `ASAAS_WEBHOOK_TOKEN` e
+  marque os eventos `PAYMENT_RECEIVED`, `PAYMENT_CONFIRMED` e `PAYMENT_OVERDUE`. A loja é localizada pela assinatura ou
+  pelo cliente cadastrados na tela da loja.
+  - Pagamento confirmado: ativa a loja e define o próximo vencimento como o vencimento da cobrança paga + 1 mês.
+    Reenvios do mesmo evento (e o par CONFIRMED + RECEIVED do cartão) não somam meses extras.
+  - Atraso: bloqueia só se já passaram 3 dias do vencimento da loja.
+- **Atenção:** o Asaas costuma avisar o atraso uma única vez, no dia seguinte ao vencimento. Como a tolerância é de 3
+  dias, esse primeiro aviso não bloqueia. Para bloquear automaticamente depois da tolerância seria preciso uma rotina
+  diária (cron), que ainda não existe. Enquanto isso, bloqueie pelo `/super-admin`.
+- O dono da loja nunca lê nem edita as colunas de cobrança de ninguém: só o `service_role` as altera, e o dono lê só a
+  própria cobrança pela função `minha_cobranca()`.
 
 ## Como a segurança funciona
 

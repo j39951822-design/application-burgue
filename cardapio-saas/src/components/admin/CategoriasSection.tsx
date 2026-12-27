@@ -2,17 +2,17 @@
 
 import { useState, type FormEvent } from 'react'
 import { Check, Loader2, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
-import type { Categoria, ResultadoAcao } from '@/types'
-import { criarCategoria, excluirCategoria, renomearCategoria } from '@/app/admin/actions'
+import type { AcoesLoja, Categoria, ResultadoAcao } from '@/types'
 import { botaoIcone, botaoPrimario, campo, cartao } from '@/components/ui/estilos'
 
 interface Props {
   categorias: Categoria[]
   /** id da categoria -> quantidade de produtos (para avisar antes de excluir) */
   qtdProdutos: Record<string, number>
+  acoes: AcoesLoja
 }
 
-export default function CategoriasSection({ categorias, qtdProdutos }: Props) {
+export default function CategoriasSection({ categorias, qtdProdutos, acoes }: Props) {
   const [novoNome, setNovoNome] = useState('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [nomeEditado, setNomeEditado] = useState('')
@@ -31,12 +31,12 @@ export default function CategoriasSection({ categorias, qtdProdutos }: Props) {
   async function adicionar(e: FormEvent) {
     e.preventDefault()
     if (!novoNome.trim()) return
-    if (await executar(() => criarCategoria(novoNome))) setNovoNome('')
+    if (await executar(() => acoes.criarCategoria(novoNome))) setNovoNome('')
   }
 
   async function salvarEdicao(e: FormEvent, id: string) {
     e.preventDefault()
-    if (await executar(() => renomearCategoria(id, nomeEditado))) setEditandoId(null)
+    if (await executar(() => acoes.renomearCategoria(id, nomeEditado))) setEditandoId(null)
   }
 
   async function excluir(c: Categoria) {
@@ -46,7 +46,7 @@ export default function CategoriasSection({ categorias, qtdProdutos }: Props) {
         ? `Excluir "${c.nome}"? Os ${qtd} produto(s) dessa categoria também serão excluídos. Não dá para desfazer.`
         : `Excluir a categoria "${c.nome}"?`
     if (!window.confirm(aviso)) return
-    await executar(() => excluirCategoria(c.id))
+    await executar(() => acoes.excluirCategoria(c.id))
   }
 
   return (

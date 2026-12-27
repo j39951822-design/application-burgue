@@ -2,10 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Flame, LogOut, ShieldCheck } from 'lucide-react'
-import { getContextoAdmin } from '@/lib/contexto-admin'
+import { getCobrancaDoDono, getContextoAdmin } from '@/lib/contexto-admin'
 import { usuarioEhSuperAdmin } from '@/lib/super-admin'
 import { sair } from '@/lib/auth-actions'
 import AssinaturaBloqueada from '@/components/admin/AssinaturaBloqueada'
+import FaixaVencimento from '@/components/admin/FaixaVencimento'
 import { botaoSecundario } from '@/components/ui/estilos'
 
 export const metadata: Metadata = { title: 'Painel da loja | Cardápio digital' }
@@ -16,6 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect('/login')
 
   const superAdmin = usuarioEhSuperAdmin(user)
+  const cobranca = loja?.assinatura_ativa ? await getCobrancaDoDono() : null
 
   // Conta sem loja (ex: a sua, de super-admin) não tem o que mostrar aqui
   if (!loja && superAdmin) redirect('/super-admin')
@@ -57,7 +59,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </form>
         </div>
       ) : loja.assinatura_ativa ? (
-        children
+        <>
+          {cobranca?.proximo_vencimento && (
+            <FaixaVencimento
+              nomeLoja={loja.nome}
+              vencimento={cobranca.proximo_vencimento}
+              linkPagamento={cobranca.link_pagamento}
+            />
+          )}
+          {children}
+        </>
       ) : (
         <AssinaturaBloqueada loja={loja} />
       )}

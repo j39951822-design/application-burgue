@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import { ImageOff, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react'
-import type { Categoria, Produto, ResultadoAcao } from '@/types'
-import { alternarDisponibilidade, excluirProduto } from '@/app/admin/actions'
+import type { AcoesLoja, Categoria, Produto, ResultadoAcao } from '@/types'
 import { formatBRL } from '@/lib/format'
 import { botaoIcone, botaoPrimario, cartao } from '@/components/ui/estilos'
 import ProdutoModal from './ProdutoModal'
@@ -12,11 +11,12 @@ interface Props {
   lojaId: string
   categorias: Categoria[]
   produtos: Produto[]
+  acoes: AcoesLoja
 }
 
 type EstadoModal = { aberto: false } | { aberto: true; produto?: Produto }
 
-export default function ProdutosSection({ lojaId, categorias, produtos }: Props) {
+export default function ProdutosSection({ lojaId, categorias, produtos, acoes }: Props) {
   const [modal, setModal] = useState<EstadoModal>({ aberto: false })
   const [idOcupado, setIdOcupado] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -31,7 +31,7 @@ export default function ProdutosSection({ lojaId, categorias, produtos }: Props)
 
   function excluir(p: Produto) {
     if (!window.confirm(`Excluir o produto "${p.nome}"? Não dá para desfazer.`)) return
-    void executar(p.id, () => excluirProduto(p.id))
+    void executar(p.id, () => acoes.excluirProduto(p.id))
   }
 
   const semCategorias = categorias.length === 0
@@ -113,7 +113,7 @@ export default function ProdutosSection({ lojaId, categorias, produtos }: Props)
                         aria-checked={p.disponivel}
                         aria-label={`${p.nome}: ${p.disponivel ? 'disponível' : 'esgotado'}`}
                         disabled={ocupado}
-                        onClick={() => executar(p.id, () => alternarDisponibilidade(p.id, !p.disponivel))}
+                        onClick={() => executar(p.id, () => acoes.alternarDisponibilidade(p.id, !p.disponivel))}
                         className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-amber-300 disabled:opacity-50 ${
                           p.disponivel
                             ? 'border-green-500/40 bg-green-500/10 text-green-400'
@@ -144,6 +144,7 @@ export default function ProdutosSection({ lojaId, categorias, produtos }: Props)
           // key força o formulário a reiniciar ao trocar de produto
           key={modal.produto?.id ?? 'novo'}
           lojaId={lojaId}
+          acoes={acoes}
           categorias={categorias}
           produto={modal.produto}
           onFechar={() => setModal({ aberto: false })}

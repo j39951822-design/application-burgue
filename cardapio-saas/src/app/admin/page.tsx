@@ -1,7 +1,16 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getContextoAdmin } from '@/lib/contexto-admin'
-import type { Categoria, Produto } from '@/types'
+import type { AcoesLoja, Categoria, Produto } from '@/types'
+import {
+  alternarDisponibilidade,
+  atualizarLoja,
+  criarCategoria,
+  excluirCategoria,
+  excluirProduto,
+  renomearCategoria,
+  salvarProduto,
+} from '@/app/admin/actions'
 import LinkCardapio from '@/components/admin/LinkCardapio'
 import ConfigLojaForm from '@/components/admin/ConfigLojaForm'
 import CategoriasSection from '@/components/admin/CategoriasSection'
@@ -42,6 +51,16 @@ export default async function AdminPage() {
   const qtdProdutos: Record<string, number> = {}
   for (const p of produtos) qtdProdutos[p.categoria_id] = (qtdProdutos[p.categoria_id] ?? 0) + 1
 
+  const acoes: AcoesLoja = {
+    atualizarLoja,
+    criarCategoria,
+    renomearCategoria,
+    excluirCategoria,
+    salvarProduto,
+    alternarDisponibilidade,
+    excluirProduto,
+  }
+
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-5 py-8">
       <div>
@@ -50,9 +69,9 @@ export default async function AdminPage() {
       </div>
 
       <LinkCardapio slug={loja.slug} />
-      <ConfigLojaForm loja={loja} />
-      <CategoriasSection categorias={categorias} qtdProdutos={qtdProdutos} />
-      <ProdutosSection lojaId={loja.id} categorias={categorias} produtos={produtos} />
+      <ConfigLojaForm loja={loja} acoes={acoes} />
+      <CategoriasSection categorias={categorias} qtdProdutos={qtdProdutos} acoes={acoes} />
+      <ProdutosSection lojaId={loja.id} categorias={categorias} produtos={produtos} acoes={acoes} />
     </main>
   )
 }

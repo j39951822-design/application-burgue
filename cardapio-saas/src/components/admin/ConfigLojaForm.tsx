@@ -2,13 +2,21 @@
 
 import { useState, type FormEvent } from 'react'
 import { Loader2, Store } from 'lucide-react'
-import type { LojaAdmin } from '@/types'
-import { atualizarLoja } from '@/app/admin/actions'
-import { formatarWhatsapp, removerDDI, soDigitos, whatsappParaExibicao, whatsappValido } from '@/lib/mascaras'
+import type { AcoesLoja, LojaAdmin } from '@/types'
+import { formatarWhatsapp, removerDDI, slugParcial, soDigitos, whatsappParaExibicao, whatsappValido } from '@/lib/mascaras'
 import { textoParaNumero } from '@/lib/format'
 import { botaoPrimario, campo, cartao } from '@/components/ui/estilos'
 
-export default function ConfigLojaForm({ loja }: { loja: LojaAdmin }) {
+interface Props {
+  loja: LojaAdmin
+  acoes: AcoesLoja
+  /** true no super-admin: libera também a edição do nome e do endereço (slug) da loja */
+  avancado?: boolean
+}
+
+export default function ConfigLojaForm({ loja, acoes, avancado = false }: Props) {
+  const [nome, setNome] = useState(loja.nome)
+  const [slug, setSlug] = useState(loja.slug)
   const [aberta, setAberta] = useState(loja.aberta)
   const [trocandoStatus, setTrocandoStatus] = useState(false)
 
@@ -25,7 +33,7 @@ export default function ConfigLojaForm({ loja }: { loja: LojaAdmin }) {
     setSucesso(null)
     setAberta(novo) // atualiza na hora; volta atrás se o servidor recusar
     setTrocandoStatus(true)
-    const r = await atualizarLoja({ aberta: novo })
+    const r = await acoes.atualizarLoja({ aberta: novo })
     setTrocandoStatus(false)
     if (!r.ok) {
       setAberta(!novo)
@@ -49,7 +57,11 @@ export default function ConfigLojaForm({ loja }: { loja: LojaAdmin }) {
     }
 
     setSalvando(true)
-    const r = await atualizarLoja({ whatsapp, taxa_entrega: taxaNumero })
+    const r = await acoes.atualizarLoja({
+      whatsapp,
+      taxa_entrega: taxaNumero,
+      ...(avancado ? { nome, slug: slug.replace(/-+$/, '') } : {}),
+    })
     setSalvando(false)
 
     if (r.ok) setSucesso('Alterações salvas.')
@@ -95,6 +107,41 @@ export default function ConfigLojaForm({ loja }: { loja: LojaAdmin }) {
       </div>
 
       <form onSubmit={salvar} className="mt-5 grid gap-5 sm:grid-cols-2" noValidate>
+        {avancado && (
+          <>
+            <div>
+              <label htmlFor="cfg-nome" className="mb-1.5 block text-sm font-medium text-stone-300">
+                Nome da loja
+              </label>
+              <input
+                id="cfg-nome"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                maxLength={80}
+                className={campo}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cfg-slug" className="mb-1.5 block text-sm font-medium text-stone-300">
+                Endereço do cardápio
+              </label>
+              <div className="flex items-center rounded-xl border border-stone-700 bg-stone-900 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/30">
+                <span className="pl-4 text-stone-500">/loja/</span>
+                <input
+                  id="cfg-slug"
+                  value={slug}
+                  onChange={(e) => setSlug(slugParcial(e.target.value))}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="w-full bg-transparent py-3 pr-4 text-base text-stone-100 focus:outline-none"
+                />
+              </div>
+              <p className="mt-1.5 text-xs text-stone-500">Mudar o endereço invalida o link antigo.</p>
+            </div>
+          </>
+        )}
+
         <div>
           <label htmlFor="cfg-whatsapp" className="mb-1.5 block text-sm font-medium text-stone-300">
             WhatsApp que recebe os pedidos
